@@ -69,13 +69,17 @@
     clearInterval(directivePollingTimer);
     clearInterval(roomPollingTimer);
     loginGate.hidden = false;
+    loginGate.style.display = "flex";
     appShell.hidden = true;
+    appShell.style.display = "none";
     renderGoogleButton();
   }
 
   function showApp(email) {
     loginGate.hidden = true;
+    loginGate.style.display = "none";
     appShell.hidden = false;
+    appShell.style.display = "flex";
     userEmailSpan.textContent = email || "";
     startPolling();
     fetchDirectives();
@@ -91,7 +95,9 @@
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: handleGoogleCredentialResponse,
-      auto_select: false
+      auto_select: false,
+      ux_mode: "popup",
+      itp_support: true
     });
     const wrap = document.getElementById("google-btn-wrap");
     wrap.innerHTML = "";
@@ -106,7 +112,12 @@
 
   async function handleGoogleCredentialResponse(response) {
     try {
-      loginError.hidden = true;
+      loginError.hidden = false;
+      loginError.style.color = "#495057";
+      loginError.textContent = "로그인 확인 중...";
+      if (!response || !response.credential) {
+        throw new Error("Google 인증 토큰을 받지 못했습니다.");
+      }
       const resp = await fetch(`${RELAY_BASE}/api/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,13 +125,16 @@
       });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
-        throw new Error(err.detail || "로그인에 실패했습니다.");
+        throw new Error(err.detail || `로그인에 실패했습니다. (${resp.status})`);
       }
       const data = await resp.json();
+      loginError.hidden = true;
+      loginError.style.color = "";
       setSessionToken(data.token, data.email);
       showApp(data.email);
     } catch (e) {
-      loginError.textContent = e.message;
+      loginError.style.color = "#DC3545";
+      loginError.textContent = e.message || "로그인 처리 중 오류가 발생했습니다.";
       loginError.hidden = false;
     }
   }
